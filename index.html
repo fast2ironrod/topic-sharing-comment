@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>発表フィードバックメーカー｜多言語氏名対応版</title>
+<title>発表フィードバックメーカー｜グループ順印刷対応版</title>
 <style>
 :root{--ink:#20333d;--blue:#166476;--dark:#173d4a;--muted:#657982;--line:#d6e2e5;--bg:#f2f6f6;--mint:#e9f6f0;--amber:#fff4e4}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;line-height:1.65;font-size:14px}
@@ -30,7 +30,8 @@ input[type=file]{display:none}.dropzone{display:block;border:2px dashed #9ebec3;
 <section class="card" id="results"><h2><span class="number">3</span> 読み取り結果と出力</h2><div id="stats" class="metrics">
 <div class="metric"><b id="sRows">0</b><span>読み込んだ回答行</span></div><div class="metric"><b id="sPeople">0</b><span>発表者（週・グループ別）</span></div><div class="metric"><b id="sExclude">0</b><span>自己評価の除外</span></div><div class="metric"><b id="sPairs">0</b><span>コメントの組数</span></div></div>
 <div class="tabs"><button id="tabComments" class="tab on" type="button">コメントPDF</button><button id="tabScores" class="tab" type="button">平均点・Excelコピー</button><button id="tabAudit" class="tab" type="button">元の行との照合</button></div>
-<div id="panelComments"><p class="sub">発表者ごとに1枚目を改ページし、回答者ごとの「良かった点＋改善点」をセットで表示します。回答者名はPDFに載せません。</p>
+<div id="panelComments"><p class="sub">発表者ごとに1枚目を改ページし、回答者ごとの「良かった点＋改善点」をセットで表示します。回答者名はPDFに載せません。同じグループの発表者をまとめて、グループ番号順に印刷できます。</p>
+<div class="selectrow"><label>印刷・プレビューの順番 <select id="printOrder"><option value="group" selected>グループ順（既定）</option><option value="source">元のExcelの登場順</option></select></label><span id="printOrderHint" class="tiny" role="status"></span></div>
 <div class="actions"><button id="selectAll" class="btn secondary small" disabled>全員選択</button><button id="selectNone" class="btn ghost small" disabled>全員解除</button><span class="inline-status" id="selectedCount">印刷対象：0人</span></div>
 <div class="actions"><label class="option"><input id="verified" type="checkbox" disabled><b>元のExcelと照合し、発表者・コメントの対応を確認しました</b></label></div>
 <div class="actions"><button id="print" class="btn" disabled>PDF保存・一括印刷</button><span class="tiny">ブラウザの印刷画面で「PDFに保存」を選択</span></div>
@@ -237,8 +238,28 @@ function commentHTML(r,index){return '<section class="comment-pair"><div class="
 function personHTML(g,print=false){const pairs=g.rows.filter(r=>r.good||r.improve||$('showEmpty').checked);
  return '<article class="print-page"><div class="print-kicker">TOPIC SHARING · PEER FEEDBACK</div><div class="person-title">'+safe(g.name)+'</div><div class="person-detail">'+[g.week?'発表週：'+g.week:'',g.group?'グループ：'+g.group:'',`コメント：${pairs.length}件`].filter(Boolean).map(safe).join('　/　')+'</div>'+ (pairs.length?pairs.map((r,i)=>commentHTML(r,i+1)).join(''):'<p class="muted">コメントはありません。</p>')+'<div class="print-foot">Anonymous peer feedback · 元の回答の表現は変更していません</div></article>';
 }
+const printCollator=new Intl.Collator('ja',{numeric:true,sensitivity:'base'});
+function comparePrintGroup(a,b){
+ const x=normal(a),y=normal(b);
+ if(!x||!y)return x? -1:y?1:0;
+ return printCollator.compare(x,y);
+}
+function orderForPrinting(groups,byGroup){
+ if(!byGroup)return [...groups].sort((a,b)=>a.firstRow-b.firstRow);
+ return [...groups].sort((a,b)=>comparePrintGroup(a.group,b.group)||comparePrintGroup(a.week,b.week)||a.firstRow-b.firstRow);
+}
+function orderedPresenters(){
+ const byGroup=$('printOrder').value==='group'&&$('split').checked;
+ return orderForPrinting(s.groups,byGroup);
+}
 function renderPreview(){const dest=$('preview');dest.replaceChildren();
- for(const g of s.groups){const block=document.createElement('div');
+ $('printOrderHint').textContent=$('printOrder').value==='group'&&!$('split').checked?'グループ順にするには「週・グループ別に分ける」をオンにしてください。':$('printOrder').value==='group'&&s.groups.length&&!s.columns?.has('group')?'グループ列が見つからないため、発表週・登場順で並べます。':$('printOrder').value==='group'?'同じグループ内は発表週・元のExcelの登場順。グループ未記入は最後。':'元のExcelに最初に登場した順番。';
+ let lastGroup=null;
+ for(const g of orderedPresenters()){
+  if($('printOrder').value==='group'&&$('split').checked&&s.columns?.has('group')){
+   const groupKey=key(g.group);
+   if(lastGroup!==groupKey){const heading=document.createElement('h3');heading.textContent=g.group?'グループ：'+g.group:'グループ未記入';heading.style.cssText='margin:8px 0 0;padding:8px 12px;background:#e6f2f1;border-radius:8px;color:#265d6b';dest.append(heading);lastGroup=groupKey;}
+  }const block=document.createElement('div');
   const head=document.createElement('div');head.className='preview-head';const label=document.createElement('label');const c=document.createElement('input');c.type='checkbox';c.checked=s.selected.has(g.id);
   c.addEventListener('change',()=>{if(c.checked)s.selected.add(g.id);else s.selected.delete(g.id);updateSelection();});label.append(c,document.createTextNode('この発表者を印刷する'));
   const note=document.createElement('small');note.textContent='Excel '+g.firstRow+'行から';head.append(label,note);block.append(head);
@@ -278,13 +299,15 @@ $('tabComments').addEventListener('click',()=>tab('comments'));
 $('tabScores').addEventListener('click',()=>tab('scores'));
 $('tabAudit').addEventListener('click',()=>tab('audit'));
 $('verified').addEventListener('change',updateSelection);
+$('printOrder').addEventListener('change',()=>{ $('printRoot').replaceChildren();renderPreview(); });
 $('selectAll').addEventListener('click',()=>{s.selected=new Set(s.groups.map(g=>g.id));renderPreview();});
 $('selectNone').addEventListener('click',()=>{s.selected.clear();renderPreview();});
 $('copyAll').addEventListener('click',()=>copyText(scoreColumns(false)));
 $('copySimple').addEventListener('click',()=>copyText(scoreColumns(true)));
 $('print').addEventListener('click',()=>{
  if($('print').disabled)return;
- $('printRoot').innerHTML=s.groups.filter(g=>s.selected.has(g.id)).map(g=>personHTML(g,true)).join('');
+ $('printRoot').innerHTML=orderedPresenters().filter(g=>s.selected.has(g.id)).map(g=>personHTML(g,true)).join('');
  window.print();
 });
+window.addEventListener('afterprint',()=>$('printRoot').replaceChildren());
 </script></body></html>
