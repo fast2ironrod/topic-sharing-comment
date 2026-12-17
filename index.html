@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>発表フィードバックメーカー｜グループ順印刷対応版</title>
+<title>発表フィードバックメーカー｜週・提出日別印刷対応版</title>
 <style>
 :root{--ink:#20333d;--blue:#166476;--dark:#173d4a;--muted:#657982;--line:#d6e2e5;--bg:#f2f6f6;--mint:#e9f6f0;--amber:#fff4e4}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;line-height:1.65;font-size:14px}
@@ -21,14 +21,20 @@ input[type=file]{display:none}.dropzone{display:block;border:2px dashed #9ebec3;
 <div id="loadMessage" class="alert hidden" role="status"></div>
 </section>
 <section class="card"><h2><span class="number">2</span> 集計・印刷条件</h2>
-<div class="options"><label class="option"><input id="self" type="checkbox" checked><span><b>自己評価を除外する</b><br>回答者の名前と発表者氏名が一致した行を除く</span></label>
+<div style="border:1px solid #d6e2e5;background:#f8fbfb;border-radius:10px;padding:13px;margin:0 0 18px">
+ <label style="font-weight:700">集計・印刷の対象 <select id="scopeMode"><option value="all">すべての回答</option><option value="week">回答者が選択した発表週</option><option value="date">提出日で指定（週の誤選択も含む）</option></select></label>
+ <div id="weekScope" class="selectrow hidden"><label>発表週 <select id="scopeWeek"><option value="">選択してください</option></select></label></div>
+ <div id="dateScope" class="hidden"><div class="selectrow"><label>提出日一覧 <select id="quickDate"><option value="">日付を選択（任意）</option></select></label><label>開始日 <input id="dateFrom" type="date"></label><label>終了日 <input id="dateTo" type="date"></label></div><p class="tiny">開始日〜終了日（両端を含む）。提出日モードでは回答者の発表週の入力を無視し、同じ発表者・グループのコメントをまとめます。原則として1回の授業に対応する日付範囲を指定してください。</p></div>
+ <p id="scopeStatus" class="sub" role="status" style="margin-bottom:0">Excelを読み込むと週・提出日を選べます。</p>
+ </div>
+ <div class="options"><label class="option"><input id="self" type="checkbox" checked><span><b>自己評価を除外する</b><br>回答者の名前と発表者氏名が一致した行を除く</span></label>
 <label class="option"><input id="split" type="checkbox" checked><span><b>週・グループ別に分ける</b><br>同じ氏名でも発表週・グループが異なれば別集計</span></label>
 <label class="option"><input id="showEmpty" type="checkbox"><span><b>空欄のコメントも表示する</b></span></label></div>
 <details id="namesDetail"><summary>名前の表記・名寄せを確認／必要なら修正</summary><p class="sub">例：「YAMADA TARO 山田太郎」は自動で「山田太郎」に統一します。アルファベットのみの氏名は原文表記のまま、初期状態で印刷対象になります。自動認識が不十分な場合は右の欄に統一後の名前を入力してください。変更は読み込んだデータにのみ反映されます。</p>
 <div class="table-wrap" style="max-height:260px"><table><thead><tr><th>Excelの発表者氏名</th><th>統一後の氏名（編集可）</th><th>判定</th></tr></thead><tbody id="nameMapBody"><tr><td colspan="3">ファイルを読み込んでください。</td></tr></tbody></table></div></details>
 <div id="dataMessage" class="alert hidden" role="status"></div></section>
 <section class="card" id="results"><h2><span class="number">3</span> 読み取り結果と出力</h2><div id="stats" class="metrics">
-<div class="metric"><b id="sRows">0</b><span>読み込んだ回答行</span></div><div class="metric"><b id="sPeople">0</b><span>発表者（週・グループ別）</span></div><div class="metric"><b id="sExclude">0</b><span>自己評価の除外</span></div><div class="metric"><b id="sPairs">0</b><span>コメントの組数</span></div></div>
+<div class="metric"><b id="sRows">0</b><span>絞り込み対象の回答行</span></div><div class="metric"><b id="sPeople">0</b><span>発表者（週・グループ別）</span></div><div class="metric"><b id="sExclude">0</b><span>自己評価の除外</span></div><div class="metric"><b id="sPairs">0</b><span>コメントの組数</span></div></div>
 <div class="tabs"><button id="tabComments" class="tab on" type="button">コメントPDF</button><button id="tabScores" class="tab" type="button">平均点・Excelコピー</button><button id="tabAudit" class="tab" type="button">元の行との照合</button></div>
 <div id="panelComments"><p class="sub">発表者ごとに1枚目を改ページし、回答者ごとの「良かった点＋改善点」をセットで表示します。回答者名はPDFに載せません。同じグループの発表者をまとめて、グループ番号順に印刷できます。</p>
 <div class="selectrow"><label>印刷・プレビューの順番 <select id="printOrder"><option value="group" selected>グループ順（既定）</option><option value="source">元のExcelの登場順</option></select></label><span id="printOrderHint" class="tiny" role="status"></span></div>
@@ -40,8 +46,8 @@ input[type=file]{display:none}.dropzone{display:block;border:2px dashed #9ebec3;
 <div id="scoreHint" class="alert hidden"></div><div class="scroll-x"><div id="scoreArea" class="preview-placeholder">Excelファイルを読み込むと平均点が表示されます。</div></div>
 <div class="actions"><button id="copyAll" class="btn" disabled>全項目をExcel用にコピー</button><button id="copySimple" class="btn secondary" disabled>氏名＋総合平均だけコピー</button><span id="copyStatus" class="inline-status"></span></div>
 <label style="display:block;margin-top:15px;font-weight:700;font-size:12px" for="tsv">Excelに貼り付けるデータ（タブ区切り）</label><textarea readonly id="tsv" placeholder="集計後にコピー用のデータが表示されます。"></textarea></div>
-<div id="panelAudit" class="hidden"><p class="sub">シートに記録された<b>元のExcel行番号</b>で、回答者・発表者・コメントを確認できます。オレンジは自己評価として除外された行です。この画面はPDFには印刷されません。</p>
-<div id="auditWarning" class="alert hidden"></div><div class="table-wrap"><table style="min-width:780px"><thead><tr><th>Excel行</th><th>名前（回答者）</th><th>発表者氏名（原文 → 統一後）</th><th>良かった点</th><th>改善点</th><th>判定</th></tr></thead><tbody id="auditBody"><tr><td colspan="6">データ未読込</td></tr></tbody></table></div></div>
+<div id="panelAudit" class="hidden"><p class="sub">シートに記録された<b>元のExcel行番号</b>で、回答者・発表者・コメントを確認できます。オレンジは自己評価として除外された行です。提出日と回答上の発表週を比較でき、絞り込み対象外の行も確認できます。この画面はPDFには印刷されません。</p>
+<div id="auditWarning" class="alert hidden"></div><div class="table-wrap"><table style="min-width:780px"><thead><tr><th>Excel行</th><th>提出日</th><th>回答上の発表週</th><th>名前（回答者）</th><th>発表者氏名（原文 → 統一後）</th><th>良かった点</th><th>改善点</th><th>判定</th></tr></thead><tbody id="auditBody"><tr><td colspan="8">データ未読込</td></tr></tbody></table></div></div>
 </section><p class="footer">このアプリはオフラインで使用できます。元のExcelを変更せず、サーバーにも送信しません。共有・配布前に照合を行ってください。</p>
 </main><div id="printRoot"></div>
 <script>
@@ -85,7 +91,7 @@ async function loadBook(file){
  if(ss){const d=xmlRead(await ss.async('string'),'sharedStrings.xml');shared=nodes(d,'si').map(sharedText);}
  const sheets=nodes(book,'sheet').map(el=>{const name=el.getAttribute('name');const rid=el.getAttribute('r:id')||el.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id');const target=relation.get(rid);return {name,path:target?relPath('xl/workbook.xml',target):''};});
  if(!sheets.length)fail('ワークシートが見つかりません。');
- return {zip,sheets,shared,xmlFile};
+ return {zip,sheets,shared,xmlFile,date1904:/^(1|true)$/i.test(first(book,'workbookPr')?.getAttribute('date1904')||'')};
 }
 async function sheetRows(book,sheet){
  if(!sheet.path)fail('シートの参照先が不明です：'+sheet.name);
@@ -111,6 +117,8 @@ async function sheetRows(book,sheet){
 }
 const heading=v=>normal(v).replace(/\s/g,'').replace(/[:：]/g,'').replace(/[（(]/g,'(').replace(/[）)]/g,')');
 function classify(h){
+ if(/^(完了時刻|完了時間|完了日時|回答完了時刻|回答完了日時|終了時刻|終了時間|終了日時|completiontime|completedat|completiondate)$/i.test(h))return'completed';
+ if(/^(提出日|提出日時|提出時刻|提出時間|送信日|送信日時|送信時刻|回答日|回答日時|回答時刻|タイムスタンプ|submissiondate|submissiontime|submittedat|timestamp|submissiontimestamp|responsetime)$/i.test(h))return'submitted';
  if(/^(名前|氏名|回答者名|回答者氏名|回答者の名前)$/.test(h))return'respondent';
  if(/^(発表者氏名|発表者名|プレゼンター名|発表者の氏名)/.test(h))return'presenter';
  if(/^(発表した週|発表週|発表週目|発表日時)$/.test(h))return'week';
@@ -150,20 +158,68 @@ function isSelf(row){return !!(key(row.respondent)&&key(row.respondent)===key(pr
 function scoreVal(x){let t=normal(x);if(!t)return null; t=t.replace(/[\uFE0E\uFE0F\u20E3]/g,'');
  const num=t.match(/^([1-5])(?:\.0+)?(?=$|[^\d])/);return num?Number(num[1]):NaN;
 }
-function groupId(row){return key(presenterName(row.original))+'\u001f'+($('split').checked?key(row.week)+'\u001f'+key(row.group):'');}
+function validDate(y,m,d){
+ const date=new Date(Date.UTC(y,m-1,d));
+ return y>=1900&&y<=9999&&date.getUTCFullYear()===y&&date.getUTCMonth()===m-1&&date.getUTCDate()===d?date.toISOString().slice(0,10):'';
+}
+function submissionDate(raw,date1904=false){
+ const t=normal(raw);if(!t)return '';
+ if(/^\d+(?:\.\d+)?$/.test(t)){
+  const day=Math.floor(Number(t));if(day<0||day>2958465||(!date1904&&day===60))return '';
+  const epoch=date1904?Date.UTC(1904,0,1):Date.UTC(1899,11,day<60?31:30);
+  const date=new Date(epoch+day*86400000);return validDate(date.getUTCFullYear(),date.getUTCMonth()+1,date.getUTCDate());
+ }
+ const m=t.match(/^(\d{4})[-\/年](\d{1,2})[-\/月](\d{1,2})(?:日)?(?=$|[ T])/);
+ if(m){const day=validDate(+m[1],+m[2],+m[3]);if(!day)return '';if(/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(t)){const ms=Date.parse(t);if(!Number.isNaN(ms))return new Date(ms+9*3600000).toISOString().slice(0,10);}return day;}
+ return '';
+}
+function scopeConfig(){return {mode:$('scopeMode').value,week:$('scopeWeek').value,from:$('dateFrom').value,to:$('dateTo').value};}
+function matchesScope(row,c){
+ if(c.mode==='all')return true;
+ if(c.mode==='week')return !!c.week&&'w:'+key(row.week)===c.week;
+ return !!c.from&&!!c.to&&c.from<=c.to&&!!row.submitted&&row.submitted>=c.from&&row.submitted<=c.to;
+}
+function scopedRows(){const c=scopeConfig();return s.rows.filter(row=>matchesScope(row,c));}
+function effectiveWeek(row){const c=scopeConfig();return c.mode==='date'?(c.from===c.to?c.from:c.from+' 〜 '+c.to):row.week;}
+function groupId(row){return key(presenterName(row.original))+'\u001f'+($('split').checked?key(effectiveWeek(row))+'\u001f'+key(row.group):'');}
+function setupScope(){
+ const week=$('scopeWeek'),date=$('quickDate'),weeks=new Map(),dates=new Map();
+ for(const r of s.rows){if(r.week){const k='w:'+key(r.week);if(!weeks.has(k))weeks.set(k,normal(r.week));}if(r.submitted){if(!dates.has(r.submitted))dates.set(r.submitted,{count:0,weeks:new Set()});const d=dates.get(r.submitted);d.count++;d.weeks.add(r.week||'未記入');}}
+ const fill=(el,placeholder,items)=>{el.replaceChildren();const p=document.createElement('option');p.value='';p.textContent=placeholder;el.append(p);for(const [v,l] of items){const o=document.createElement('option');o.value=v;o.textContent=l;el.append(o);}};
+ fill(week,'選択してください',[...weeks].sort((a,b)=>a[1].localeCompare(b[1],'ja',{numeric:true})));
+ fill(date,'日付を選択（任意）',[...dates].sort((a,b)=>b[0].localeCompare(a[0])).map(([day,d])=>[day,day+'（'+d.count+'件｜回答週：'+[...d.weeks].join('・')+'）']));
+ $('scopeMode').value='all';$('scopeMode').options[1].disabled=!weeks.size;$('scopeMode').options[2].disabled=!dates.size;
+ $('dateFrom').value=$('dateTo').value='';updateScopeUI();
+}
+function updateScopeUI(){
+ const c=scopeConfig(),rows=scopedRows(),missing=s.rows.filter(r=>!r.submitted).length;
+ $('weekScope').classList.toggle('hidden',c.mode!=='week');$('dateScope').classList.toggle('hidden',c.mode!=='date');
+ const noDate=!s.columns?.has('completed')&&!s.columns?.has('submitted');
+ let info='対象：'+rows.length+' / '+s.rows.length+'件';
+ if(c.mode==='date'){
+  if(!c.from||!c.to)info='開始日と終了日を指定してください（同じ日でも可）。';
+  else if(c.from>c.to)info='終了日は開始日以降にしてください。';
+  else {const weeks=[...new Set(rows.map(r=>r.week||'未記入'))];info+='｜回答上の発表週：'+(weeks.join('・')||'なし')+'（集計では無視）';}
+  if(missing)info+='｜日付未読取 '+missing+'件は対象外（照合画面で確認）';
+ }else if(c.mode==='week'&&!c.week)info='発表週を選択してください。';
+ if(noDate)info+='｜提出日時の列が見つかりません。';else if(s.rows.length&&missing===s.rows.length)info+='｜提出日を読み取れる回答がありません。';
+ $('scopeStatus').textContent=info;
+}
+function scopeChanged(){if(!s.rows.length)return;s.selected=new Set();$('printRoot').replaceChildren();updateScopeUI();buildNameMap();refresh();}
 function makeRawRows(sheet){
  const hdr=detectHeaders(sheet); s.headerRow=hdr.row.num;s.columns=hdr.map;s.warn=[];
  const r=[];const ix=k=>hdr.map.get(k);
  for(const row of sheet){if(row.num<=hdr.row.num)continue;
   const v=k=>ix(k)===undefined?'':str(row.values[ix(k)]);
   const original=v('presenter');if(!original)continue;
-  r.push({row:row.num,respondent:v('respondent'),original,week:v('week'),group:v('group'),good:v('good'),improve:v('improve'),scores:[0,1,2,3,4,5].map(i=>v('score'+i))});
+  const rawDate=v('completed')||v('submitted'),submitted=submissionDate(rawDate,!!s.workbook?.date1904);
+  r.push({row:row.num,respondent:v('respondent'),original,week:v('week'),group:v('group'),good:v('good'),improve:v('improve'),rawDate,submitted,scores:[0,1,2,3,4,5].map(i=>v('score'+i))});
  }
  if(!r.length)fail('発表者氏名が入力された回答行がありません。');
  return r;
 }
 function buildNameMap(){
- s.rawNames=new Map();for(const r of s.rows)if(!s.rawNames.has(r.original))s.rawNames.set(r.original,extractJapanese(r.original));
+ s.rawNames=new Map();for(const r of scopedRows())if(!s.rawNames.has(r.original))s.rawNames.set(r.original,extractJapanese(r.original));
  const t=$('nameMapBody');t.replaceChildren();
  for(const [raw,det] of s.rawNames){
   const tr=document.createElement('tr');tr.className='name-row';
@@ -176,10 +232,10 @@ function buildNameMap(){
 }
 function calc(){
  const groups=new Map();const invalid=[];let excluded=0;
- const valid=s.rows.filter(row=>{if($('self').checked&&isSelf(row)){excluded++;return false;}return true;});
+ const valid=scopedRows().filter(row=>{if($('self').checked&&isSelf(row)){excluded++;return false;}return true;});
  for(const r of valid){
   const groupKey=groupId(r),name=presenterName(r.original);
-  if(!groups.has(groupKey))groups.set(groupKey,{id:groupKey,name,week:r.week,group:r.group,rows:[],scoreCols:[[],[],[],[],[],[]],scoreResponses:0,firstRow:r.row});
+  if(!groups.has(groupKey))groups.set(groupKey,{id:groupKey,name,week:effectiveWeek(r),group:r.group,rows:[],scoreCols:[[],[],[],[],[],[]],scoreResponses:0,firstRow:r.row});
   const g=groups.get(groupKey);g.rows.push(r);
   let hasScore=false;
   r.scores.forEach((x,i)=>{const val=scoreVal(x);if(val===null)return;if(Number.isNaN(val)){invalid.push({row:r.row,category:i+1,text:x});return;}g.scoreCols[i].push(val);hasScore=true;});
@@ -199,18 +255,18 @@ function refresh(){
  if(missing.length)ws.push('氏名の表記候補が複数ある発表者が '+missing.length+' 種類あります。「名前の表記・名寄せ」で確認してください。');
  if(s.invalidScores.length)ws.push('1〜5の点数として読めない評価が '+s.invalidScores.length+' セルあります。「元の行との照合」で確認してください。');
  if(ws.length)notice('dataMessage',ws.join('\n'));else notice('dataMessage','氏名・コメント・評価は元のExcelの行番号を保って取得しています。','ok');
- $('sRows').textContent=s.rows.length;$('sPeople').textContent=s.groups.length;$('sExclude').textContent=s.excluded;
+ $('sRows').textContent=scopedRows().length;$('sPeople').textContent=s.groups.length;$('sExclude').textContent=s.excluded;
  $('sPairs').textContent=valid.filter(r=>r.good||r.improve||$('showEmpty').checked).length;
  renderAudit();renderScores();renderPreview();
- $('verified').checked=false;$('verified').disabled=!s.columns.has('good')||!s.columns.has('improve')||missing.length>0;
+ $('verified').checked=false;$('verified').disabled=!s.groups.length||!s.columns.has('good')||!s.columns.has('improve')||missing.length>0;
  $('print').disabled=true;
  $('selectAll').disabled=!s.groups.length;$('selectNone').disabled=!s.groups.length;
  if(missing.length){$('namesDetail').open=true;}
 }
 function renderAudit(){
  const body=$('auditBody');body.replaceChildren();
- for(const r of s.rows){const self=isSelf(r),skip=$('self').checked&&self;const tr=document.createElement('tr');if(skip)tr.className='exrow';else if(extractJapanese(r.original).kind.includes('要確認')&&!s.overrides.has(r.original))tr.className='warnrow';
-  const values=[r.row,r.respondent,r.original+(presenterName(r.original)!==r.original?' → '+presenterName(r.original):''),r.good||'—',r.improve||'—',skip?'除外：自己評価':self?'自己評価（一致）':'対象'];
+ for(const r of s.rows){const inScope=matchesScope(r,scopeConfig()),self=isSelf(r),skip=$('self').checked&&self;const tr=document.createElement('tr');if(!inScope)tr.style.opacity='.55';else if(skip)tr.className='exrow';else if(extractJapanese(r.original).kind.includes('要確認')&&!s.overrides.has(r.original))tr.className='warnrow';
+  const values=[r.row,r.submitted|| (r.rawDate?'読取不可：'+r.rawDate:'—'),r.week||'—',r.respondent,r.original+(presenterName(r.original)!==r.original?' → '+presenterName(r.original):''),r.good||'—',r.improve||'—',!inScope?'対象外：週・提出日':skip?'除外：自己評価':self?'自己評価（一致）':'対象'];
   for(const val of values){const td=document.createElement('td');td.textContent=String(val);tr.append(td);}body.append(tr);
  }
  const msg=[];for(const x of s.invalidScores.slice(0,20))msg.push(`Excel ${x.row}行：評価${x.category}「${x.text}」は1〜5として判定不可`);
@@ -220,14 +276,14 @@ const fmt=v=>v===null?'—':Number(v).toFixed(2);
 const labels=['問いと教科書','調査結果','結論と回答','スライド','時間と説明','英語での説明'];
 function scoreColumns(simple){const rows=[];
  if(simple){rows.push(['発表者氏名','総合平均（5点満点）']);for(const g of s.groups)rows.push([g.name,fmt(g.overall)]);}
- else{rows.push(['発表者氏名','発表週','グループ番号','評価回答数',...labels,'総合平均/5','6項目計/30']);
+ else{rows.push(['発表者氏名','発表週／提出日範囲','グループ番号','評価回答数',...labels,'総合平均/5','6項目計/30']);
  for(const g of s.groups)rows.push([g.name,g.week,g.group,g.scoreResponses,...g.avgs.map(fmt),fmt(g.overall),fmt(g.total)]);}
  return rows.map(row=>row.map(safeTSV).join('\t')).join('\n');}
 function renderScores(){
  const missing=[0,1,2,3,4,5].filter(i=>!s.columns.has('score'+i));
  const sc=$('scoreArea');$('copyStatus').textContent='';
  if(missing.length){notice('scoreHint','評価見出しが見つからない項目：'+missing.map(i=>labels[i]).join('、')+'。総合平均は全6項目が認識できる場合のみ表示します。');}else hideNotice('scoreHint');
- const head=['発表者','週','グループ','回答数',...labels,'総合/5','合計/30'];
+ const head=['発表者','週／提出日範囲','グループ','回答数',...labels,'総合/5','合計/30'];
  const rows=s.groups.map(g=>[g.name,g.week,g.group,g.scoreResponses,...g.avgs.map(fmt),fmt(g.overall),fmt(g.total)]);
  const html='<table class="score-table"><thead><tr>'+head.map(h=>'<th>'+safe(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map((v,i)=>'<td class="'+(i===0?'name':'')+'">'+safe(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
  sc.className='';sc.innerHTML=s.groups.length?html:'<div class="preview-placeholder">有効な回答がありません。</div>';
@@ -236,7 +292,7 @@ function renderScores(){
 }
 function commentHTML(r,index){return '<section class="comment-pair"><div class="pair-header"><span>コメント '+index+'</span><span class="excel-row-badge" title="元のExcelシートの行番号（印刷時は非表示）">Excel '+safe(r.row)+'行</span></div><div class="pair-body"><div class="comment-line"><span class="comment-label">良かった点</span><div class="comment-value '+(!r.good?'muted':'')+'">'+safe(r.good||'（記入なし）')+'</div></div><div class="comment-line"><span class="comment-label improve">改善点</span><div class="comment-value '+(!r.improve?'muted':'')+'">'+safe(r.improve||'（記入なし）')+'</div></div></div></section>';}
 function personHTML(g,print=false){const pairs=g.rows.filter(r=>r.good||r.improve||$('showEmpty').checked);
- return '<article class="print-page"><div class="print-kicker">TOPIC SHARING · PEER FEEDBACK</div><div class="person-title">'+safe(g.name)+'</div><div class="person-detail">'+[g.week?'発表週：'+g.week:'',g.group?'グループ：'+g.group:'',`コメント：${pairs.length}件`].filter(Boolean).map(safe).join('　/　')+'</div>'+ (pairs.length?pairs.map((r,i)=>commentHTML(r,i+1)).join(''):'<p class="muted">コメントはありません。</p>')+'<div class="print-foot">Anonymous peer feedback · 元の回答の表現は変更していません</div></article>';
+ return '<article class="print-page"><div class="print-kicker">TOPIC SHARING · PEER FEEDBACK</div><div class="person-title">'+safe(g.name)+'</div><div class="person-detail">'+[g.week?($('scopeMode').value==='date'?'提出日範囲：':'発表週：')+g.week:'',g.group?'グループ：'+g.group:'',`コメント：${pairs.length}件`].filter(Boolean).map(safe).join('　/　')+'</div>'+ (pairs.length?pairs.map((r,i)=>commentHTML(r,i+1)).join(''):'<p class="muted">コメントはありません。</p>')+'<div class="print-foot">Anonymous peer feedback · 元の回答の表現は変更していません</div></article>';
 }
 const printCollator=new Intl.Collator('ja',{numeric:true,sensitivity:'base'});
 function comparePrintGroup(a,b){
@@ -282,7 +338,7 @@ async function onFile(file){
 async function readSheet(){try{
  const sheet=s.sheets.find(x=>x.name===$('sheet').value);const data=await sheetRows(s.workbook,sheet);
  s.rows=makeRawRows(data);s.overrides=new Map();s.selected=new Set();
- buildNameMap();refresh();notice('loadMessage',`「${sheet.name}」のExcel ${s.headerRow}行目を見出しとして読み取りました。`,'ok');
+ setupScope();buildNameMap();refresh();notice('loadMessage',`「${sheet.name}」のExcel ${s.headerRow}行目を見出しとして読み取りました。`,'ok');
  }catch(e){s.rows=[];s.groups=[];notice('loadMessage','シートを解析できません：'+(e?.message||e),'err');$('print').disabled=true;$('verified').disabled=true;throw e;}}
 function tab(name){s.active=name;for(const type of ['Comments','Scores','Audit']){const match=type.toLowerCase()===name;
  $('panel'+type).classList.toggle('hidden',!match);$('tab'+type).classList.toggle('on',match);} }
@@ -295,6 +351,9 @@ $('drop').addEventListener('drop',e=>{e.preventDefault();$('drop').classList.rem
 $('file').addEventListener('change',e=>onFile(e.target.files[0]));
 $('sheet').addEventListener('change',()=>readSheet());
 for(const id of ['self','split','showEmpty'])$(id).addEventListener('change',refresh);
+ for(const id of ['scopeMode','scopeWeek'])$(id).addEventListener('change',scopeChanged);
+ $('quickDate').addEventListener('change',()=>{if(!$('quickDate').value)return;$('dateFrom').value=$('dateTo').value=$('quickDate').value;scopeChanged();});
+ for(const id of ['dateFrom','dateTo'])$(id).addEventListener('change',()=>{$('quickDate').value='';scopeChanged();});
 $('tabComments').addEventListener('click',()=>tab('comments'));
 $('tabScores').addEventListener('click',()=>tab('scores'));
 $('tabAudit').addEventListener('click',()=>tab('audit'));
